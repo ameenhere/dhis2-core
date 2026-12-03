@@ -36,6 +36,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Map.Entry;
 import java.util.Set;
+import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.hisp.dhis.category.CategoryOptionCombo;
@@ -304,6 +305,28 @@ public class OperationsParamsValidator {
       TrackedEntityType requestedTrackedEntityType,
       List<TrackedEntityType> readableTrackedEntityTypes)
       throws BadRequestException {
+    validateAttributeIsAllowed(
+        tea, usage, program, requestedTrackedEntityType, readableTrackedEntityTypes, List::of);
+  }
+
+  /**
+   * Like {@link #validateAttributeIsAllowed(TrackedEntityAttribute, String, Program,
+   * TrackedEntityType, List)}, but when no program is requested an attribute is also allowed if it
+   * belongs to one of the {@code readablePrograms}: tracker programs the user can read the data of.
+   * Clients such as Capture check that a unique program attribute value is not taken anywhere in
+   * the tracked entity type this way. {@code readablePrograms} is only evaluated when the tracked
+   * entity type check fails.
+   *
+   * @throws BadRequestException if the attribute is not allowed
+   */
+  public static void validateAttributeIsAllowed(
+      TrackedEntityAttribute tea,
+      String usage,
+      Program program,
+      TrackedEntityType requestedTrackedEntityType,
+      List<TrackedEntityType> readableTrackedEntityTypes,
+      Supplier<List<Program>> readablePrograms)
+      throws BadRequestException {
     if (program != null) {
       if (!hasAttribute(program.getTrackedEntityAttributes(), tea)
           && !hasAttribute(program.getTrackedEntityType().getTrackedEntityAttributes(), tea)) {
@@ -313,16 +336,23 @@ public class OperationsParamsValidator {
       return;
     }
     if (requestedTrackedEntityType != null) {
-      if (!hasAttribute(requestedTrackedEntityType.getTrackedEntityAttributes(), tea)) {
+      if (!hasAttribute(requestedTrackedEntityType.getTrackedEntityAttributes(), tea)
+          && !isAttributeOfAnyProgram(readablePrograms, tea)) {
         throw attributeNotAllowed(
             tea, usage, "tracked entity type '" + requestedTrackedEntityType.getUid() + "'");
       }
       return;
     }
     if (readableTrackedEntityTypes.stream()
-        .noneMatch(t -> hasAttribute(t.getTrackedEntityAttributes(), tea))) {
+            .noneMatch(t -> hasAttribute(t.getTrackedEntityAttributes(), tea))
+        && !isAttributeOfAnyProgram(readablePrograms, tea)) {
       throw attributeNotAllowed(tea, usage, "any tracked entity type you can read");
     }
+  }
+
+  private static boolean isAttributeOfAnyProgram(
+      Supplier<List<Program>> programs, TrackedEntityAttribute tea) {
+    return programs.get().stream().anyMatch(p -> hasAttribute(p.getTrackedEntityAttributes(), tea));
   }
 
   private static boolean hasAttribute(

@@ -44,6 +44,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Supplier;
 import javax.annotation.Nonnull;
 import lombok.RequiredArgsConstructor;
 import org.hisp.dhis.common.IllegalQueryException;
@@ -121,20 +122,29 @@ class TrackedEntityOperationParamsMapper {
         paramsValidator.validateOrgUnits(operationParams.getOrganisationUnits(), user);
     validateOrgUnitMode(operationParams.getOrgUnitMode(), program, user);
 
+    Supplier<List<Program>> readablePrograms =
+        () ->
+            requestedTrackedEntityType != null
+                ? trackerProgramService.getTrackerProgramsWithDataReadAccess(
+                    requestedTrackedEntityType)
+                : programs;
+
     TrackedEntityQueryParams params = new TrackedEntityQueryParams();
     mapAttributeFilters(
         params,
         operationParams.getFilters(),
         program,
         requestedTrackedEntityType,
-        readableTrackedEntityTypes);
+        readableTrackedEntityTypes,
+        readablePrograms);
 
     mapOrderParam(
         params,
         operationParams.getOrder(),
         program,
         requestedTrackedEntityType,
-        readableTrackedEntityTypes);
+        readableTrackedEntityTypes,
+        readablePrograms);
 
     validateTrackedEntityAttributeFilters(
         program, requestedTrackedEntityType, operationParams, orgUnits, params);
@@ -221,7 +231,8 @@ class TrackedEntityOperationParamsMapper {
       Map<UID, List<QueryFilter>> attributeFilters,
       Program program,
       TrackedEntityType requestedTrackedEntityType,
-      List<TrackedEntityType> readableTrackedEntityTypes)
+      List<TrackedEntityType> readableTrackedEntityTypes,
+      Supplier<List<Program>> readablePrograms)
       throws BadRequestException {
     for (Map.Entry<UID, List<QueryFilter>> attributeFilter : attributeFilters.entrySet()) {
       TrackedEntityAttribute tea =
@@ -234,7 +245,12 @@ class TrackedEntityOperationParamsMapper {
       }
 
       validateAttributeIsAllowed(
-          tea, "filter", program, requestedTrackedEntityType, readableTrackedEntityTypes);
+          tea,
+          "filter",
+          program,
+          requestedTrackedEntityType,
+          readableTrackedEntityTypes,
+          readablePrograms);
 
       validateAttributeOperators(attributeFilter, tea);
 
@@ -275,7 +291,8 @@ class TrackedEntityOperationParamsMapper {
       List<Order> orders,
       Program program,
       TrackedEntityType requestedTrackedEntityType,
-      List<TrackedEntityType> readableTrackedEntityTypes)
+      List<TrackedEntityType> readableTrackedEntityTypes,
+      Supplier<List<Program>> readablePrograms)
       throws BadRequestException {
     if (orders == null || orders.isEmpty()) {
       return;
@@ -293,7 +310,12 @@ class TrackedEntityOperationParamsMapper {
                   + "' as its not a tracked entity attribute. Tracked entities can be ordered by fields and tracked entity attributes.");
         }
         validateAttributeIsAllowed(
-            tea, "order by", program, requestedTrackedEntityType, readableTrackedEntityTypes);
+            tea,
+            "order by",
+            program,
+            requestedTrackedEntityType,
+            readableTrackedEntityTypes,
+            readablePrograms);
 
         params.orderBy(tea, order.getDirection());
       } else {
