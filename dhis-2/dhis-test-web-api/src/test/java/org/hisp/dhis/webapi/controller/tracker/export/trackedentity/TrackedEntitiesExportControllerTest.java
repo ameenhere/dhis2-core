@@ -225,7 +225,20 @@ class TrackedEntitiesExportControllerTest extends PostgresControllerIntegrationT
   }
 
   @Test
-  void shouldFailWhenFilteringByProgramAttributeWithTrackedEntityType() {
+  void shouldFilterByProgramAttributeWithTrackedEntityTypeWhenUserCanReadTheProgram() {
+    GET("/tracker/trackedEntities?trackedEntityType=ja8NY4PW7Xm&filter=fRGt4l6yIRb:eq:foo")
+        .content(HttpStatus.OK);
+  }
+
+  @Test
+  void shouldFailWhenFilteringByProgramAttributeWithTrackedEntityTypeAndUserCannotReadTheProgram() {
+    Program programWithAttribute = get(Program.class, "BFcipDERJnf");
+    programWithAttribute.getSharing().setPublicAccess(AccessStringHelper.READ);
+    manager.update(programWithAttribute);
+    User noProgramAccess =
+        createAndAddUser("noProgramAccess", get(OrganisationUnit.class, "h4w96yEMlzO"));
+    switchContextToUser(noProgramAccess);
+
     assertStartsWith(
         "Tracked entity attribute 'fRGt4l6yIRb' cannot be used to filter",
         GET("/tracker/trackedEntities?trackedEntityType=ja8NY4PW7Xm&filter=fRGt4l6yIRb:eq:foo")

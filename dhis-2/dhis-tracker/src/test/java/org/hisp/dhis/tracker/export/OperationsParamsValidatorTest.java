@@ -557,6 +557,53 @@ class OperationsParamsValidatorTest {
         exception.getMessage());
   }
 
+  @Test
+  void shouldAllowReadableProgramAttributesWhenTrackedEntityTypeIsGiven() {
+    TrackedEntityAttribute tetAttribute = attribute();
+    TrackedEntityAttribute programAttribute = attribute();
+    TrackedEntityType tet = trackedEntityType(tetAttribute);
+    Program readableProgram = program(tet, programAttribute);
+    TrackedEntityAttribute otherAttribute = attribute();
+
+    assertDoesNotThrow(
+        () ->
+            validateAttributeIsAllowed(
+                programAttribute,
+                "filter",
+                null,
+                tet,
+                List.of(tet),
+                () -> List.of(readableProgram)));
+    assertThrows(
+        BadRequestException.class,
+        () ->
+            validateAttributeIsAllowed(
+                otherAttribute, "filter", null, tet, List.of(tet), () -> List.of(readableProgram)));
+  }
+
+  @Test
+  void shouldAllowReadableProgramAttributesWhenNeitherProgramNorTypeIsGiven() {
+    TrackedEntityAttribute tetAttribute = attribute();
+    TrackedEntityAttribute programAttribute = attribute();
+    TrackedEntityType tet = trackedEntityType(tetAttribute);
+    Program readableProgram = program(tet, programAttribute);
+
+    assertDoesNotThrow(
+        () ->
+            validateAttributeIsAllowed(
+                programAttribute,
+                "order by",
+                null,
+                null,
+                List.of(tet),
+                () -> List.of(readableProgram)));
+    assertThrows(
+        BadRequestException.class,
+        () ->
+            validateAttributeIsAllowed(
+                programAttribute, "order by", null, null, List.of(tet), List::of));
+  }
+
   private static TrackedEntityAttribute attribute() {
     TrackedEntityAttribute attribute = new TrackedEntityAttribute();
     attribute.setUid(UID.generate().getValue());
