@@ -190,7 +190,8 @@ class RuleEngineMapper {
         getDataValues(
             eventToEvaluate.getDataValues(),
             event == null ? Set.of() : event.getEventDataValues(),
-            preheat));
+            preheat),
+        getStoredDataValues(event == null ? null : event.getEventDataValues()));
   }
 
   private static List<RuleDataValue> getDataValues(
@@ -223,6 +224,24 @@ class RuleEngineMapper {
     return Stream.concat(ruleDataValues.stream(), dbRuleDataValues).toList();
   }
 
+  /**
+   * Maps the data values of the stored copy of a payload event, as read by the rule functions
+   * {@code d2:storedValue} and {@code d2:hasStoredValue}. The stored copy is the event as preheated
+   * from the DB, which the payload does not change before rules run.
+   *
+   * @return null on create (no stored copy), which the rule engine reads as "no stored value"
+   */
+  private static List<RuleDataValue> getStoredDataValues(Set<EventDataValue> dbDataValues) {
+    if (dbDataValues == null) {
+      return null;
+    }
+    return dbDataValues.stream()
+        .filter(Objects::nonNull)
+        .filter(dv -> dv.getValue() != null)
+        .map(dv -> new RuleDataValue(dv.getDataElement(), dv.getValue()))
+        .toList();
+  }
+
   private static RuleEvent mapPayloadSingleEvent(
       TrackerPreheat preheat, org.hisp.dhis.tracker.imports.domain.SingleEvent eventToEvaluate) {
     OrganisationUnit organisationUnit = preheat.getOrganisationUnit(eventToEvaluate.getOrgUnit());
@@ -248,7 +267,8 @@ class RuleEngineMapper {
         getDataValues(
             eventToEvaluate.getDataValues(),
             event == null ? Set.of() : event.getEventDataValues(),
-            preheat));
+            preheat),
+        getStoredDataValues(event == null ? null : event.getEventDataValues()));
   }
 
   private static RuleEvent mapSavedEvent(TrackerEvent eventToEvaluate) {

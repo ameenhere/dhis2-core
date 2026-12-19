@@ -29,6 +29,7 @@
  */
 package org.hisp.dhis.tracker.imports.programrule.engine;
 
+import static org.hisp.dhis.test.utils.Assertions.assertContainsOnly;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -36,10 +37,12 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 import com.google.common.collect.Sets;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.util.List;
 import java.util.Set;
 import org.hisp.dhis.rules.api.RuleSupplementaryData;
 import org.hisp.dhis.tracker.test.TrackerTestBase;
@@ -122,6 +125,33 @@ class SupplementaryDataProviderTest extends TrackerTestBase {
         providerToTest.getSupplementaryData(false, Set.of(), currentUser);
     assertFalse(supplementaryData.getUserGroups().isEmpty());
     assertTrue(supplementaryData.getUserGroups().contains(userGroupA.getUid()));
+  }
+
+  @Test
+  void shouldListUserGroupsByBothUidAndCode() {
+    when(namedJdbcTemplate.queryForList(
+            anyString(),
+            any(SqlParameterSource.class),
+            org.mockito.ArgumentMatchers.eq(String.class)))
+        .thenReturn(List.of("FOW-1|LOC-1|W"));
+
+    RuleSupplementaryData supplementaryData =
+        providerToTest.getSupplementaryData(false, Set.of(), currentUser);
+
+    assertContainsOnly(List.of(USER_GROUP_UID, "FOW-1|LOC-1|W"), supplementaryData.getUserGroups());
+  }
+
+  @Test
+  void shouldNotQueryUserGroupCodesWhenUserHasNoGroups() {
+    User user = makeUser("B");
+    user.setUsername("B");
+
+    RuleSupplementaryData supplementaryData =
+        providerToTest.getSupplementaryData(false, Set.of(), UserDetails.fromUser(user));
+
+    assertTrue(supplementaryData.getUserGroups().isEmpty());
+    verify(namedJdbcTemplate, never())
+        .queryForList(anyString(), any(SqlParameterSource.class), any(Class.class));
   }
 
   /**
