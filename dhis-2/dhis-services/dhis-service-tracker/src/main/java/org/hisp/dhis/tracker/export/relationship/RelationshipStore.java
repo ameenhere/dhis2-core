@@ -28,6 +28,7 @@
 package org.hisp.dhis.tracker.export.relationship;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import org.hisp.dhis.common.IdentifiableObjectStore;
 import org.hisp.dhis.program.Enrollment;
@@ -39,6 +40,24 @@ import org.hisp.dhis.tracker.export.PageParams;
 
 public interface RelationshipStore extends IdentifiableObjectStore<Relationship> {
   String ID = RelationshipStore.class.getName();
+
+  /**
+   * Finds the tracked entity with given uid. Soft-deleted tracked entities are only returned if
+   * {@code includeDeleted} is true.
+   */
+  Optional<TrackedEntity> findTrackedEntity(String uid, boolean includeDeleted);
+
+  /**
+   * Finds the enrollment with given uid. Soft-deleted enrollments are only returned if {@code
+   * includeDeleted} is true.
+   */
+  Optional<Enrollment> findEnrollment(String uid, boolean includeDeleted);
+
+  /**
+   * Finds the event with given uid. Soft-deleted events are only returned if {@code includeDeleted}
+   * is true.
+   */
+  Optional<Event> findEvent(String uid, boolean includeDeleted);
 
   List<Relationship> getByTrackedEntity(
       TrackedEntity trackedEntity, RelationshipQueryParams queryParams);

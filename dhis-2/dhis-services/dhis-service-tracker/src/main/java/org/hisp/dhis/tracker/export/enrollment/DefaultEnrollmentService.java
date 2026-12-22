@@ -52,6 +52,7 @@ import org.hisp.dhis.trackedentity.TrackerOwnershipManager;
 import org.hisp.dhis.trackedentityattributevalue.TrackedEntityAttributeValue;
 import org.hisp.dhis.tracker.export.Page;
 import org.hisp.dhis.tracker.export.PageParams;
+import org.hisp.dhis.tracker.export.relationship.RelationshipStore;
 import org.hisp.dhis.user.CurrentUserUtil;
 import org.hisp.dhis.user.User;
 import org.hisp.dhis.user.UserDetails;
@@ -76,6 +77,8 @@ class DefaultEnrollmentService
 
   private final EnrollmentOperationParamsMapper paramsMapper;
 
+  private final RelationshipStore relationshipStore;
+
   @Override
   public Enrollment getEnrollment(String uid, EnrollmentParams params, boolean includeDeleted)
       throws NotFoundException, ForbiddenException {
@@ -97,13 +100,13 @@ class DefaultEnrollmentService
 
   @Override
   public RelationshipItem getEnrollmentInRelationshipItem(
-      String uid, EnrollmentParams params, boolean includeDeleted) throws NotFoundException {
+      String uid, EnrollmentParams params, boolean includeDeleted) {
 
     RelationshipItem relationshipItem = new RelationshipItem();
-    Enrollment enrollment = enrollmentStore.getByUid(uid);
+    Enrollment enrollment = relationshipStore.findEnrollment(uid, includeDeleted).orElse(null);
 
     if (enrollment == null) {
-      throw new NotFoundException(Enrollment.class, uid);
+      return null;
     }
 
     User currentUser = userService.getUserByUsername(getCurrentUsername());

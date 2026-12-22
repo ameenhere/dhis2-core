@@ -29,6 +29,7 @@ package org.hisp.dhis.tracker.export.relationship;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.function.LongSupplier;
@@ -83,6 +84,35 @@ class HibernateRelationshipStore extends SoftDeleteHibernateObjectStore<Relation
       ApplicationEventPublisher publisher,
       AclService aclService) {
     super(entityManager, jdbcTemplate, publisher, Relationship.class, aclService, true);
+  }
+
+  @Override
+  public Optional<TrackedEntity> findTrackedEntity(String uid, boolean includeDeleted) {
+    String hql = "from TrackedEntity te where te.uid = :uid";
+    if (!includeDeleted) {
+      hql += " and te.deleted = false";
+    }
+    return getQuery(hql, TrackedEntity.class).setParameter("uid", uid).getResultList().stream()
+        .findFirst();
+  }
+
+  @Override
+  public Optional<Enrollment> findEnrollment(String uid, boolean includeDeleted) {
+    String hql = "from Enrollment e where e.uid = :uid";
+    if (!includeDeleted) {
+      hql += " and e.deleted = false";
+    }
+    return getQuery(hql, Enrollment.class).setParameter("uid", uid).getResultList().stream()
+        .findFirst();
+  }
+
+  @Override
+  public Optional<Event> findEvent(String uid, boolean includeDeleted) {
+    String hql = "from Event e where e.uid = :uid";
+    if (!includeDeleted) {
+      hql += " and e.deleted = false";
+    }
+    return getQuery(hql, Event.class).setParameter("uid", uid).getResultList().stream().findFirst();
   }
 
   @Override

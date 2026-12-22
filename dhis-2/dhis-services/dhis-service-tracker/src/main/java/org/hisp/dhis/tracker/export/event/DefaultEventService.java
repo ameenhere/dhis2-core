@@ -52,6 +52,7 @@ import org.hisp.dhis.trackedentity.TrackerAccessManager;
 import org.hisp.dhis.tracker.export.FileResourceStream;
 import org.hisp.dhis.tracker.export.Page;
 import org.hisp.dhis.tracker.export.PageParams;
+import org.hisp.dhis.tracker.export.relationship.RelationshipStore;
 import org.hisp.dhis.user.CurrentUserUtil;
 import org.hisp.dhis.user.User;
 import org.hisp.dhis.user.UserService;
@@ -80,6 +81,8 @@ class DefaultEventService implements EventService {
   private final FileResourceService fileResourceService;
 
   private final EventOperationParamsMapper paramsMapper;
+
+  private final RelationshipStore relationshipStore;
 
   @Override
   public FileResourceStream getFileResource(UID eventUid, UID dataElementUid)
@@ -241,13 +244,14 @@ class DefaultEventService implements EventService {
     return eventStore.getEvents(queryParams, pageParams);
   }
 
-  public RelationshipItem getEventInRelationshipItem(String uid, EventParams eventParams)
-      throws NotFoundException {
+  @Override
+  public RelationshipItem getEventInRelationshipItem(
+      String uid, EventParams eventParams, boolean includeDeleted) {
     RelationshipItem relationshipItem = new RelationshipItem();
 
-    Event event = eventService.getEvent(uid);
+    Event event = relationshipStore.findEvent(uid, includeDeleted).orElse(null);
     if (event == null) {
-      throw new NotFoundException(Event.class, uid);
+      return null;
     }
 
     User currentUser = userService.getUserByUsername(CurrentUserUtil.getCurrentUsername());
