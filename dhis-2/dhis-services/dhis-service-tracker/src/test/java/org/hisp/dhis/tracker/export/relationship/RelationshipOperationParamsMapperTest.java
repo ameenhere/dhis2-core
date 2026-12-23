@@ -38,19 +38,17 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.when;
 
 import java.util.List;
+import java.util.Optional;
 import org.hisp.dhis.DhisConvenienceTest;
 import org.hisp.dhis.common.SortDirection;
 import org.hisp.dhis.feedback.ForbiddenException;
 import org.hisp.dhis.feedback.NotFoundException;
 import org.hisp.dhis.organisationunit.OrganisationUnit;
 import org.hisp.dhis.program.Enrollment;
-import org.hisp.dhis.program.EnrollmentService;
 import org.hisp.dhis.program.Event;
-import org.hisp.dhis.program.EventService;
 import org.hisp.dhis.program.Program;
 import org.hisp.dhis.program.ProgramStage;
 import org.hisp.dhis.trackedentity.TrackedEntity;
-import org.hisp.dhis.trackedentity.TrackedEntityService;
 import org.hisp.dhis.trackedentity.TrackerAccessManager;
 import org.hisp.dhis.tracker.export.Order;
 import org.hisp.dhis.user.User;
@@ -72,11 +70,7 @@ class RelationshipOperationParamsMapperTest extends DhisConvenienceTest {
 
   private static final String EV_UID = "TvjwTPToKHO";
 
-  @Mock private TrackedEntityService trackedEntityService;
-
-  @Mock private EnrollmentService enrollmentService;
-
-  @Mock private EventService eventService;
+  @Mock private RelationshipStore relationshipStore;
 
   @Mock private TrackerAccessManager accessManager;
 
@@ -115,7 +109,7 @@ class RelationshipOperationParamsMapperTest extends DhisConvenienceTest {
   @Test
   void shouldMapTrackedEntityWhenATrackedEntityIsPassed()
       throws NotFoundException, ForbiddenException {
-    when(trackedEntityService.getTrackedEntity(TE_UID)).thenReturn(trackedEntity);
+    when(relationshipStore.findTrackedEntity(TE_UID, false)).thenReturn(Optional.of(trackedEntity));
     when(accessManager.canRead(user, trackedEntity)).thenReturn(List.of());
     RelationshipOperationParams params =
         RelationshipOperationParams.builder().type(TRACKED_ENTITY).identifier(TE_UID).build();
@@ -128,7 +122,7 @@ class RelationshipOperationParamsMapperTest extends DhisConvenienceTest {
 
   @Test
   void shouldThrowWhenTrackedEntityIsNotFound() {
-    when(trackedEntityService.getTrackedEntity(TE_UID)).thenReturn(null);
+    when(relationshipStore.findTrackedEntity(TE_UID, false)).thenReturn(Optional.empty());
     RelationshipOperationParams params =
         RelationshipOperationParams.builder().type(TRACKED_ENTITY).identifier(TE_UID).build();
 
@@ -136,8 +130,26 @@ class RelationshipOperationParamsMapperTest extends DhisConvenienceTest {
   }
 
   @Test
+  void shouldMapDeletedTrackedEntityWhenIncludeDeletedIsTrue()
+      throws NotFoundException, ForbiddenException {
+    trackedEntity.setDeleted(true);
+    when(relationshipStore.findTrackedEntity(TE_UID, true)).thenReturn(Optional.of(trackedEntity));
+    when(accessManager.canRead(user, trackedEntity)).thenReturn(List.of());
+    RelationshipOperationParams params =
+        RelationshipOperationParams.builder()
+            .type(TRACKED_ENTITY)
+            .identifier(TE_UID)
+            .includeDeleted(true)
+            .build();
+
+    RelationshipQueryParams queryParams = mapper.map(params);
+
+    assertEquals(TE_UID, queryParams.getEntity().getUid());
+  }
+
+  @Test
   void shouldThrowWhenUserHasNoAccessToTrackedEntity() {
-    when(trackedEntityService.getTrackedEntity(TE_UID)).thenReturn(trackedEntity);
+    when(relationshipStore.findTrackedEntity(TE_UID, false)).thenReturn(Optional.of(trackedEntity));
     when(accessManager.canRead(user, trackedEntity)).thenReturn(List.of("error"));
     RelationshipOperationParams params =
         RelationshipOperationParams.builder().type(TRACKED_ENTITY).identifier(TE_UID).build();
@@ -147,7 +159,7 @@ class RelationshipOperationParamsMapperTest extends DhisConvenienceTest {
 
   @Test
   void shouldMapEnrollmentWhenAEnrollmentIsPassed() throws NotFoundException, ForbiddenException {
-    when(enrollmentService.getEnrollment(EN_UID)).thenReturn(enrollment);
+    when(relationshipStore.findEnrollment(EN_UID, false)).thenReturn(Optional.of(enrollment));
     when(accessManager.canRead(user, enrollment, false)).thenReturn(List.of());
     RelationshipOperationParams params =
         RelationshipOperationParams.builder().type(ENROLLMENT).identifier(EN_UID).build();
@@ -160,7 +172,7 @@ class RelationshipOperationParamsMapperTest extends DhisConvenienceTest {
 
   @Test
   void shouldThrowWhenEnrollmentIsNotFound() {
-    when(enrollmentService.getEnrollment(EN_UID)).thenReturn(null);
+    when(relationshipStore.findEnrollment(EN_UID, false)).thenReturn(Optional.empty());
     RelationshipOperationParams params =
         RelationshipOperationParams.builder().type(ENROLLMENT).identifier(EN_UID).build();
 
@@ -169,7 +181,7 @@ class RelationshipOperationParamsMapperTest extends DhisConvenienceTest {
 
   @Test
   void shouldThrowWhenUserHasNoAccessToEnrollment() {
-    when(enrollmentService.getEnrollment(EN_UID)).thenReturn(enrollment);
+    when(relationshipStore.findEnrollment(EN_UID, false)).thenReturn(Optional.of(enrollment));
     when(accessManager.canRead(user, enrollment, false)).thenReturn(List.of("error"));
     RelationshipOperationParams params =
         RelationshipOperationParams.builder().type(ENROLLMENT).identifier(EN_UID).build();
@@ -179,7 +191,7 @@ class RelationshipOperationParamsMapperTest extends DhisConvenienceTest {
 
   @Test
   void shouldMapEventWhenAEventIsPassed() throws NotFoundException, ForbiddenException {
-    when(eventService.getEvent(EV_UID)).thenReturn(event);
+    when(relationshipStore.findEvent(EV_UID, false)).thenReturn(Optional.of(event));
     when(accessManager.canRead(user, event, false)).thenReturn(List.of());
     RelationshipOperationParams params =
         RelationshipOperationParams.builder().type(EVENT).identifier(EV_UID).build();
@@ -192,7 +204,7 @@ class RelationshipOperationParamsMapperTest extends DhisConvenienceTest {
 
   @Test
   void shouldThrowWhenEventIsNotFound() {
-    when(eventService.getEvent(EV_UID)).thenReturn(null);
+    when(relationshipStore.findEvent(EV_UID, false)).thenReturn(Optional.empty());
     RelationshipOperationParams params =
         RelationshipOperationParams.builder().type(EVENT).identifier(EV_UID).build();
 
@@ -201,7 +213,7 @@ class RelationshipOperationParamsMapperTest extends DhisConvenienceTest {
 
   @Test
   void shouldThrowWhenUserHasNoAccessToEvent() {
-    when(eventService.getEvent(EV_UID)).thenReturn(event);
+    when(relationshipStore.findEvent(EV_UID, false)).thenReturn(Optional.of(event));
     when(accessManager.canRead(user, event, false)).thenReturn(List.of("error"));
     RelationshipOperationParams params =
         RelationshipOperationParams.builder().type(EVENT).identifier(EV_UID).build();
@@ -211,7 +223,7 @@ class RelationshipOperationParamsMapperTest extends DhisConvenienceTest {
 
   @Test
   void shouldMapOrderInGivenOrder() throws ForbiddenException, NotFoundException {
-    when(trackedEntityService.getTrackedEntity(TE_UID)).thenReturn(trackedEntity);
+    when(relationshipStore.findTrackedEntity(TE_UID, false)).thenReturn(Optional.of(trackedEntity));
     when(accessManager.canRead(user, trackedEntity)).thenReturn(List.of());
 
     RelationshipOperationParams operationParams =
@@ -229,7 +241,7 @@ class RelationshipOperationParamsMapperTest extends DhisConvenienceTest {
   @Test
   void shouldMapNullOrderingParamsWhenNoOrderingParamsAreSpecified()
       throws ForbiddenException, NotFoundException {
-    when(trackedEntityService.getTrackedEntity(TE_UID)).thenReturn(trackedEntity);
+    when(relationshipStore.findTrackedEntity(TE_UID, false)).thenReturn(Optional.of(trackedEntity));
     when(accessManager.canRead(user, trackedEntity)).thenReturn(List.of());
 
     RelationshipOperationParams operationParams =

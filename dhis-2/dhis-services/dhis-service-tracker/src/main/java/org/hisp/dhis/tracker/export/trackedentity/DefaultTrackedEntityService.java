@@ -75,6 +75,7 @@ import org.hisp.dhis.tracker.export.enrollment.EnrollmentParams;
 import org.hisp.dhis.tracker.export.enrollment.EnrollmentService;
 import org.hisp.dhis.tracker.export.event.EventParams;
 import org.hisp.dhis.tracker.export.event.EventService;
+import org.hisp.dhis.tracker.export.relationship.RelationshipStore;
 import org.hisp.dhis.tracker.export.trackedentity.aggregates.TrackedEntityAggregate;
 import org.hisp.dhis.user.User;
 import org.hisp.dhis.user.UserService;
@@ -110,6 +111,8 @@ class DefaultTrackedEntityService implements TrackedEntityService {
   private final TrackedEntityOperationParamsMapper mapper;
 
   private final UserService userService;
+
+  private final RelationshipStore relationshipStore;
 
   @Override
   @Transactional(readOnly = true)
@@ -441,11 +444,13 @@ class DefaultTrackedEntityService implements TrackedEntityService {
           enrollmentService.getEnrollmentInRelationshipItem(
               item.getEnrollment().getUid(),
               EnrollmentParams.TRUE.withIncludeRelationships(false),
-              false);
+              includeDeleted);
     } else if (item.getEvent() != null) {
       result =
           eventService.getEventInRelationshipItem(
-              item.getEvent().getUid(), EventParams.TRUE.withIncludeRelationships(false));
+              item.getEvent().getUid(),
+              EventParams.TRUE.withIncludeRelationships(false),
+              includeDeleted);
     }
 
     return result;
@@ -454,19 +459,20 @@ class DefaultTrackedEntityService implements TrackedEntityService {
   /**
    * Gets a tracked entity that's part of a relationship item. This method is meant to be used when
    * fetching relationship items only, because it won't throw an exception if the TE is not
-   * accessible.
+   * accessible or not found. A soft-deleted TE is only found if {@code includeDeleted} is true.
+   * Failing here would fail the export of every tracked entity on the page.
    *
    * @return the TE object if found and accessible by the current user or null otherwise
-   * @throws NotFoundException if uid does not exist
    */
   private RelationshipItem getTrackedEntityInRelationshipItem(
-      String uid, TrackedEntityParams params, boolean includeDeleted) throws NotFoundException {
+      String uid, TrackedEntityParams params, boolean includeDeleted) {
     RelationshipItem relationshipItem = new RelationshipItem();
 
-    TrackedEntity trackedEntity = trackedEntityStore.getByUid(uid);
+    TrackedEntity trackedEntity =
+        relationshipStore.findTrackedEntity(uid, includeDeleted).orElse(null);
     addTrackedEntityAudit(trackedEntity, getCurrentUsername());
     if (trackedEntity == null) {
-      throw new NotFoundException(TrackedEntity.class, uid);
+      return null;
     }
     User currentUser = userService.getUserByUsername(getCurrentUsername());
 
@@ -588,7 +594,11 @@ class DefaultTrackedEntityService implements TrackedEntityService {
     Set<RelationshipItem> result = new HashSet<>();
 
     for (RelationshipItem item : enrollment.getRelationshipItems()) {
-      result.add(mapRelationshipItem(item, enrollment, trackedEntity, includeDeleted));
+      RelationshipItem relationshipItem =
+          mapRelationshipItem(item, enrollment, trackedEntity, includeDeleted);
+      if (relationshipItem != null) {
+        result.add(relationshipItem);
+      }
     }
 
     enrollment.setRelationshipItems(result);
@@ -600,7 +610,11 @@ class DefaultTrackedEntityService implements TrackedEntityService {
     Set<RelationshipItem> result = new HashSet<>();
 
     for (RelationshipItem item : event.getRelationshipItems()) {
-      result.add(mapRelationshipItem(item, event, trackedEntity, includeDeleted));
+      RelationshipItem relationshipItem =
+          mapRelationshipItem(item, event, trackedEntity, includeDeleted);
+      if (relationshipItem != null) {
+        result.add(relationshipItem);
+      }
     }
 
     event.setRelationshipItems(result);

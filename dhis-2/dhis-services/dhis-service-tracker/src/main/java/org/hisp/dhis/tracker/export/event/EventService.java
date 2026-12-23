@@ -61,8 +61,14 @@ public interface EventService {
   Page<Event> getEvents(EventOperationParams params, PageParams pageParams)
       throws BadRequestException, ForbiddenException;
 
-  RelationshipItem getEventInRelationshipItem(String uid, EventParams eventParams)
-      throws NotFoundException, ForbiddenException;
+  /**
+   * Gets an event that's part of a relationship item. A soft-deleted event is only found if {@code
+   * includeDeleted} is true.
+   *
+   * @return the event if found and accessible by the current user or null otherwise
+   */
+  RelationshipItem getEventInRelationshipItem(
+      String uid, EventParams eventParams, boolean includeDeleted);
 
   /**
    * Fields the {@link #getEvents(EventOperationParams)} and {@link #getEvents(EventOperationParams,

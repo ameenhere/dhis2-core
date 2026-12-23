@@ -46,8 +46,14 @@ public interface EnrollmentService {
       Enrollment enrollment, EnrollmentParams params, boolean includeDeleted, User user)
       throws ForbiddenException;
 
+  /**
+   * Gets an enrollment that's part of a relationship item. A soft-deleted enrollment is only found
+   * if {@code includeDeleted} is true.
+   *
+   * @return the enrollment if found and accessible by the current user or null otherwise
+   */
   RelationshipItem getEnrollmentInRelationshipItem(
-      String uid, EnrollmentParams params, boolean includeDeleted) throws NotFoundException;
+      String uid, EnrollmentParams params, boolean includeDeleted);
 
   /** Get all enrollments matching given params. */
   List<Enrollment> getEnrollments(EnrollmentOperationParams params)

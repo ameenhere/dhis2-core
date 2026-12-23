@@ -33,11 +33,8 @@ import org.hisp.dhis.common.IdentifiableObject;
 import org.hisp.dhis.feedback.ForbiddenException;
 import org.hisp.dhis.feedback.NotFoundException;
 import org.hisp.dhis.program.Enrollment;
-import org.hisp.dhis.program.EnrollmentService;
 import org.hisp.dhis.program.Event;
-import org.hisp.dhis.program.EventService;
 import org.hisp.dhis.trackedentity.TrackedEntity;
-import org.hisp.dhis.trackedentity.TrackedEntityService;
 import org.hisp.dhis.trackedentity.TrackerAccessManager;
 import org.hisp.dhis.user.CurrentUserUtil;
 import org.hisp.dhis.user.User;
@@ -53,11 +50,7 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 class RelationshipOperationParamsMapper {
 
-  private final TrackedEntityService trackedEntityService;
-
-  private final EnrollmentService enrollmentService;
-
-  private final EventService eventService;
+  private final RelationshipStore relationshipStore;
 
   private final TrackerAccessManager accessManager;
 
@@ -71,9 +64,12 @@ class RelationshipOperationParamsMapper {
 
     IdentifiableObject entity =
         switch (params.getType()) {
-          case TRACKED_ENTITY -> validateTrackedEntity(currentUser, params.getIdentifier());
-          case ENROLLMENT -> validateEnrollment(currentUser, params.getIdentifier());
-          case EVENT -> validateEvent(currentUser, params.getIdentifier());
+          case TRACKED_ENTITY ->
+              validateTrackedEntity(currentUser, params.getIdentifier(), params.isIncludeDeleted());
+          case ENROLLMENT ->
+              validateEnrollment(currentUser, params.getIdentifier(), params.isIncludeDeleted());
+          case EVENT ->
+              validateEvent(currentUser, params.getIdentifier(), params.isIncludeDeleted());
           case RELATIONSHIP -> throw new IllegalArgumentException("Unsupported type");
         };
 
@@ -84,12 +80,12 @@ class RelationshipOperationParamsMapper {
         .build();
   }
 
-  private TrackedEntity validateTrackedEntity(User user, String uid)
+  private TrackedEntity validateTrackedEntity(User user, String uid, boolean includeDeleted)
       throws NotFoundException, ForbiddenException {
-    TrackedEntity trackedEntity = trackedEntityService.getTrackedEntity(uid);
-    if (trackedEntity == null) {
-      throw new NotFoundException(TrackedEntity.class, uid);
-    }
+    TrackedEntity trackedEntity =
+        relationshipStore
+            .findTrackedEntity(uid, includeDeleted)
+            .orElseThrow(() -> new NotFoundException(TrackedEntity.class, uid));
 
     List<String> errors = accessManager.canRead(user, trackedEntity);
     if (!errors.isEmpty()) {
@@ -99,12 +95,12 @@ class RelationshipOperationParamsMapper {
     return trackedEntity;
   }
 
-  private Enrollment validateEnrollment(User user, String uid)
+  private Enrollment validateEnrollment(User user, String uid, boolean includeDeleted)
       throws NotFoundException, ForbiddenException {
-    Enrollment enrollment = enrollmentService.getEnrollment(uid);
-    if (enrollment == null) {
-      throw new NotFoundException(Enrollment.class, uid);
-    }
+    Enrollment enrollment =
+        relationshipStore
+            .findEnrollment(uid, includeDeleted)
+            .orElseThrow(() -> new NotFoundException(Enrollment.class, uid));
 
     List<String> errors = accessManager.canRead(user, enrollment, false);
     if (!errors.isEmpty()) {
@@ -114,11 +110,12 @@ class RelationshipOperationParamsMapper {
     return enrollment;
   }
 
-  private Event validateEvent(User user, String uid) throws NotFoundException, ForbiddenException {
-    Event event = eventService.getEvent(uid);
-    if (event == null) {
-      throw new NotFoundException(Event.class, uid);
-    }
+  private Event validateEvent(User user, String uid, boolean includeDeleted)
+      throws NotFoundException, ForbiddenException {
+    Event event =
+        relationshipStore
+            .findEvent(uid, includeDeleted)
+            .orElseThrow(() -> new NotFoundException(Event.class, uid));
 
     List<String> errors = accessManager.canRead(user, event, false);
     if (!errors.isEmpty()) {

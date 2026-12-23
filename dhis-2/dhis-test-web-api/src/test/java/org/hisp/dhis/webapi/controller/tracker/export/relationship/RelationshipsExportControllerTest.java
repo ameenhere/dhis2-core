@@ -583,6 +583,58 @@ class RelationshipsExportControllerTest extends DhisControllerConvenienceTest {
   }
 
   @Test
+  void shouldGetRelationshipsByDeletedTrackedEntityWhenIncludeDeleted() {
+    TrackedEntity to = trackedEntity();
+    Enrollment from = enrollment(to);
+    Relationship r = relationship(from, to);
+
+    to.setDeleted(true);
+    manager.update(to);
+    r.setDeleted(true);
+    manager.update(r);
+
+    JsonList<JsonRelationship> relationships =
+        GET("/tracker/relationships?trackedEntity={te}&includeDeleted=true", to.getUid())
+            .content(HttpStatus.OK)
+            .getList("relationships", JsonRelationship.class);
+
+    assertFirstRelationship(r, relationships);
+  }
+
+  @Test
+  void shouldNotFindDeletedTrackedEntityWhenNotIncludeDeleted() {
+    TrackedEntity to = trackedEntity();
+    Enrollment from = enrollment(to);
+    relationship(from, to);
+
+    to.setDeleted(true);
+    manager.update(to);
+
+    assertEquals(
+        HttpStatus.NOT_FOUND,
+        GET("/tracker/relationships?trackedEntity={te}", to.getUid()).status());
+  }
+
+  @Test
+  void shouldGetRelationshipsByDeletedEventWhenIncludeDeleted() {
+    TrackedEntity to = trackedEntity();
+    Event from = event(enrollment(to));
+    Relationship r = relationship(from, to);
+
+    from.setDeleted(true);
+    manager.update(from);
+    r.setDeleted(true);
+    manager.update(r);
+
+    JsonList<JsonRelationship> relationships =
+        GET("/tracker/relationships?event={ev}&includeDeleted=true", from.getUid())
+            .content(HttpStatus.OK)
+            .getList("relationships", JsonRelationship.class);
+
+    assertFirstRelationship(r, relationships);
+  }
+
+  @Test
   void getRelationshipsByTe() {
     TrackedEntity to = trackedEntity();
     Enrollment from = enrollment(to);
