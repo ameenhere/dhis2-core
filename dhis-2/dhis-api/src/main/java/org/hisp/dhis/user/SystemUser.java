@@ -134,6 +134,12 @@ public class SystemUser implements UserDetails {
 
   @Nonnull
   @Override
+  public Set<String> getUserGroupCodes() {
+    return Set.of();
+  }
+
+  @Nonnull
+  @Override
   public Set<String> getUserOrgUnitIds() {
     return Set.of();
   }

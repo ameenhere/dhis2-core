@@ -234,6 +234,66 @@ class RuleEngineMapperTest extends TrackerTestBase {
   }
 
   @Test
+  void shouldMapStoredDataValuesOfExistingTrackerEvent() {
+    DataElement de1 = dataElement; // changed in the payload
+    DataElement de2 = createDataElement('E'); // cleared in the payload
+    DataElement de3 = createDataElement('F'); // only stored
+
+    org.hisp.dhis.tracker.imports.domain.TrackerEvent payload =
+        payloadEvent(dataValue(de1, "1"), dataValue(de2, null));
+
+    TrackerEvent savedEvent = dbEvent();
+    savedEvent.setUid(payload.getUID().getValue());
+    savedEvent.setEventDataValues(
+        Sets.newHashSet(
+            eventDataValue(de1.getUid(), "10"),
+            eventDataValue(de2.getUid(), "20"),
+            eventDataValue(de3.getUid(), "30")));
+
+    TrackerPreheat preheat = new TrackerPreheat();
+    preheat.put(programStage);
+    preheat.put(TrackerIdSchemeParam.UID, organisationUnit);
+    preheat.put(TrackerIdSchemeParam.UID, List.of(de1, de2, de3));
+    preheat.putTrackerEvent(savedEvent);
+
+    RuleEvent ruleEvent =
+        RuleEngineMapper.mapPayloadTrackerEvents(preheat, List.of(payload)).get(0);
+
+    assertContainsOnly(
+        List.of(new RuleDataValue(de1.getUid(), "1"), new RuleDataValue(de3.getUid(), "30")),
+        ruleEvent.getDataValues());
+    assertContainsOnly(
+        List.of(
+            new RuleDataValue(de1.getUid(), "10"),
+            new RuleDataValue(de2.getUid(), "20"),
+            new RuleDataValue(de3.getUid(), "30")),
+        ruleEvent.getStoredDataValues());
+  }
+
+  @Test
+  void shouldMapNoStoredDataValuesWhenTrackerEventDoesNotExistYet() {
+    org.hisp.dhis.tracker.imports.domain.TrackerEvent payload =
+        payloadEvent(dataValue(dataElement, "1"));
+
+    TrackerPreheat preheat = new TrackerPreheat();
+    preheat.put(programStage);
+    preheat.put(TrackerIdSchemeParam.UID, organisationUnit);
+    preheat.put(TrackerIdSchemeParam.UID, dataElement);
+
+    RuleEvent ruleEvent =
+        RuleEngineMapper.mapPayloadTrackerEvents(preheat, List.of(payload)).get(0);
+
+    assertNull(ruleEvent.getStoredDataValues());
+  }
+
+  @Test
+  void shouldMapNoStoredDataValuesForSavedEventsThatAreNotInThePayload() {
+    List<RuleEvent> ruleEvents = RuleEngineMapper.mapSavedEvents(List.of(dbEvent()));
+
+    assertNull(ruleEvents.get(0).getStoredDataValues());
+  }
+
+  @Test
   void shouldMapDBEventsToRuleEvents() {
     TrackerEvent eventA = dbEvent();
     TrackerEvent eventB = dbEvent();

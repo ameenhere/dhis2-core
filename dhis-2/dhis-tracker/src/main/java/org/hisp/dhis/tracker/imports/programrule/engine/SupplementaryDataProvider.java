@@ -74,13 +74,18 @@ public class SupplementaryDataProvider {
   /**
    * Builds supplementary data for the rule engine.
    *
+   * <p>The user's groups are listed by both UID and code, so that {@code d2:inUserGroup('...')}
+   * matches either identifier. Both come from the {@link UserDetails}, so no query is needed. As
+   * the argument of {@code d2:inUserGroup} is an evaluated expression, a rule can build a group
+   * code from data values, e.g. {@code d2:inUserGroup(d2:concatenate(#{fow}, '|', #{location}))}.
+   *
    * <p>When {@code needsOrgUnitGroups} is {@code true}, queries all org unit groups that contain
    * any of the given {@code orgUnitUids} and returns a map keyed by both group UID and group code
    * so that rule expressions can reference groups by either identifier.
    */
   public RuleSupplementaryData getSupplementaryData(
       boolean needsOrgUnitGroups, Set<String> orgUnitUids, UserDetails user) {
-    List<String> userGroups = user.getUserGroupIds().stream().toList();
+    List<String> userGroups = getUserGroupUidsAndCodes(user);
     List<String> userRoles = user.getUserRoleIds().stream().toList();
 
     if (!needsOrgUnitGroups || orgUnitUids.isEmpty()) {
@@ -105,5 +110,11 @@ public class SupplementaryDataProvider {
         });
 
     return new RuleSupplementaryData(userGroups, userRoles, orgUnitGroupData);
+  }
+
+  private static List<String> getUserGroupUidsAndCodes(UserDetails user) {
+    List<String> userGroups = new ArrayList<>(user.getUserGroupIds());
+    userGroups.addAll(user.getUserGroupCodes());
+    return userGroups;
   }
 }

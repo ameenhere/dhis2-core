@@ -202,6 +202,8 @@ public interface UserDetails
             .userRoleIds(new HashSet<>(setOfIds(user.getUserRoles())))
             .userGroupIds(
                 new HashSet<>(user.getUid() == null ? Set.of() : setOfIds(user.getGroups())))
+            .userGroupCodes(
+                new HashSet<>(user.getUid() == null ? Set.of() : setOfCodes(user.getGroups())))
             .managedGroupLongIds(new HashSet<>(resolvedManagedGroupLongIds))
             .userRoleLongIds(
                 new HashSet<>(
@@ -287,6 +289,13 @@ public interface UserDetails
 
   @Nonnull
   Set<String> getUserGroupIds();
+
+  /**
+   * @return the codes of the user's groups (groups without a code are left out), loaded together
+   *     with {@link #getUserGroupIds()} so both describe the same memberships
+   */
+  @Nonnull
+  Set<String> getUserGroupCodes();
 
   @Nonnull
   Set<String> getAllAuthorities();
@@ -402,6 +411,18 @@ public interface UserDetails
     return objects == null || objects.isEmpty()
         ? Set.of()
         : Set.copyOf(objects.stream().map(IdentifiableObject::getUid).toList());
+  }
+
+  @Nonnull
+  private static Set<String> setOfCodes(
+      @CheckForNull Collection<? extends IdentifiableObject> objects) {
+    return objects == null || objects.isEmpty()
+        ? Set.of()
+        : Set.copyOf(
+            objects.stream()
+                .map(IdentifiableObject::getCode)
+                .filter(code -> code != null && !code.isBlank())
+                .toList());
   }
 
   @Nonnull

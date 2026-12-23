@@ -169,6 +169,12 @@ public class DhisOidcUser extends DefaultOAuth2User implements UserDetails, Oidc
 
   @Nonnull
   @Override
+  public Set<String> getUserGroupCodes() {
+    return user.getUserGroupCodes();
+  }
+
+  @Nonnull
+  @Override
   public Set<String> getAllAuthorities() {
     return user.getAllAuthorities();
   }

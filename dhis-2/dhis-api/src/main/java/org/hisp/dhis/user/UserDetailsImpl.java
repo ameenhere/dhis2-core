@@ -69,6 +69,7 @@ public class UserDetailsImpl implements UserDetails {
   @Nonnull private final Set<String> allAuthorities;
   @Nonnull private final Set<String> allRestrictions;
   @Nonnull private final Set<String> userGroupIds;
+  @Nonnull @Builder.Default private final Set<String> userGroupCodes = Set.of();
   @Nonnull private final Set<String> userOrgUnitIds;
   @Nonnull private final Set<String> userDataOrgUnitIds;
   @Nonnull private final Set<String> userSearchOrgUnitIds;

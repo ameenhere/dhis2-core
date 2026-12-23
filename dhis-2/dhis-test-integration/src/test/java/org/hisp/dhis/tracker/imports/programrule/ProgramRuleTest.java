@@ -40,6 +40,7 @@ import static org.hisp.dhis.tracker.imports.validation.ValidationCode.E1300;
 import static org.junit.jupiter.api.Assertions.assertAll;
 
 import java.io.IOException;
+import org.hisp.dhis.common.IdentifiableObjectManager;
 import org.hisp.dhis.common.UID;
 import org.hisp.dhis.constant.Constant;
 import org.hisp.dhis.constant.ConstantService;
@@ -68,6 +69,7 @@ import org.hisp.dhis.tracker.imports.domain.TrackerObjects;
 import org.hisp.dhis.tracker.imports.report.ImportReport;
 import org.hisp.dhis.tracker.imports.validation.ValidationCode;
 import org.hisp.dhis.user.User;
+import org.hisp.dhis.user.UserGroup;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -95,6 +97,8 @@ class ProgramRuleTest extends PostgresIntegrationTestBase {
 
   @Autowired private ConstantService constantService;
 
+  @Autowired private IdentifiableObjectManager manager;
+
   @Autowired private OrganisationUnitService organisationUnitService;
 
   @Autowired private OrganisationUnitGroupService organisationUnitGroupService;
@@ -104,6 +108,8 @@ class ProgramRuleTest extends PostgresIntegrationTestBase {
   private Program programWithoutRegistration;
 
   private DataElement dataElement1;
+
+  private DataElement dataElement2;
 
   private ProgramStage programStageOnInsert;
 
@@ -120,8 +126,7 @@ class ProgramRuleTest extends PostgresIntegrationTestBase {
     programWithoutRegistration =
         bundle.getPreheat().get(PreheatIdentifier.UID, Program.class, "BFcipDERJne");
     dataElement1 = bundle.getPreheat().get(PreheatIdentifier.UID, DataElement.class, "DATAEL00001");
-    DataElement dataElement2 =
-        bundle.getPreheat().get(PreheatIdentifier.UID, DataElement.class, "DATAEL00002");
+    dataElement2 = bundle.getPreheat().get(PreheatIdentifier.UID, DataElement.class, "DATAEL00002");
     TrackedEntityAttribute trackedEntityAttribute =
         bundle.getPreheat().get(PreheatIdentifier.UID, TrackedEntityAttribute.class, "dIVt4l5vIOa");
     programStageOnInsert =
@@ -527,6 +532,76 @@ class ProgramRuleTest extends PostgresIntegrationTestBase {
   }
 
   @Test
+  void shouldImportWhenUserIsInUserGroupIdentifiedByCodeBuiltFromValues() throws IOException {
+    setUserGroupCode("xfHoY6IZSWI", "FOW-1|LOC-1|W");
+    injectSecurityContextUser(userService.getUser("lPaILkLkgOM"));
+    showErrorWhenUserNotInGroupRule("FOW-1|LOC-1|W");
+    showErrorRule('P', "!d2:inUserGroup(d2:concatenate('FOW-1', '|', 'LOC-1', '|W'))");
+    TrackerObjects trackerObjects =
+        testSetup.fromJson("tracker/programrule/te_enrollment_event_with_no_data_value.json");
+
+    ImportReport importReport =
+        trackerImportService.importTracker(new TrackerImportParams(), trackerObjects);
+
+    assertNoErrorsAndNoWarnings(importReport);
+  }
+
+  @Test
+  void shouldNotImportWhenUserIsNotInUserGroupIdentifiedByCode() throws IOException {
+    setUserGroupCode("xfHoY6IZSWI", "FOW-1|LOC-1|W");
+    setUserGroupCode("ruTop9IZjHu", "FOW-2|LOC-2|W");
+    injectSecurityContextUser(userService.getUser("lPaILkLkgOM"));
+    showErrorWhenUserNotInGroupRule("FOW-2|LOC-2|W");
+    TrackerObjects trackerObjects =
+        testSetup.fromJson("tracker/programrule/te_enrollment_event_with_no_data_value.json");
+
+    ImportReport importReport =
+        trackerImportService.importTracker(new TrackerImportParams(), trackerObjects);
+
+    assertHasOnlyErrors(importReport, E1300);
+  }
+
+  @Test
+  void shouldNotImportEventUpdateWhenRuleOnStoredValueRejectsTheChange() throws IOException {
+    showErrorRule(
+        'Q',
+        "d2:hasStoredValue('ProgramRuleVariableA')"
+            + " && d2:storedValue('ProgramRuleVariableA') != #{ProgramRuleVariableA}");
+    assertNoErrorsAndNoWarnings(
+        trackerImportService.importTracker(
+            new TrackerImportParams(),
+            testSetup.fromJson("tracker/programrule/te_enrollment.json")));
+    // create: there is no stored value
+    assertNoErrorsAndNoWarnings(
+        trackerImportService.importTracker(
+            new TrackerImportParams(), testSetup.fromJson("tracker/programrule/event.json")));
+    // each import reads the stored event in its own session, as on a server
+    clearSession();
+    // first value: the stored copy has none
+    assertNoErrors(
+        trackerImportService.importTracker(
+            new TrackerImportParams(),
+            testSetup.fromJson("tracker/programrule/event_update_datavalue_different_value.json")));
+    clearSession();
+    // same value as stored
+    assertNoErrors(
+        trackerImportService.importTracker(
+            new TrackerImportParams(),
+            testSetup.fromJson("tracker/programrule/event_update_datavalue_different_value.json")));
+
+    clearSession();
+    TrackerObjects change =
+        testSetup.fromJson("tracker/programrule/event_update_datavalue_different_value.json");
+    change.getEvents().get(0).getDataValues().stream()
+        .filter(dv -> dv.getDataElement().isEqualTo(dataElement2))
+        .forEach(dv -> dv.setValue("CHANGED"));
+    ImportReport importReport =
+        trackerImportService.importTracker(new TrackerImportParams(), change);
+
+    assertHasOnlyErrors(importReport, E1300);
+  }
+
+  @Test
   void shouldNotImportWhenEventOrgUnitIsInOrgUnitGroup() throws IOException {
     OrganisationUnitGroup group = orgUnitGroupContaining("h4w96yEMlzO");
     showErrorWhenOrgUnitInGroupRule(group.getUid());
@@ -681,6 +756,23 @@ class ProgramRuleTest extends PostgresIntegrationTestBase {
     programRuleActionService.addProgramRuleAction(programRuleAction);
     programRule.getProgramRuleActions().add(programRuleAction);
     programRuleService.updateProgramRule(programRule);
+  }
+
+  private void showErrorRule(char uniqueCharacter, String condition) {
+    ProgramRule programRule =
+        createProgramRule(uniqueCharacter, program, programStageOnInsert, condition);
+    programRuleService.addProgramRule(programRule);
+    ProgramRuleAction programRuleAction =
+        createProgramRuleAction(programRule, SHOWERROR, null, null);
+    programRuleActionService.addProgramRuleAction(programRuleAction);
+    programRule.getProgramRuleActions().add(programRuleAction);
+    programRuleService.updateProgramRule(programRule);
+  }
+
+  private void setUserGroupCode(String userGroupUid, String code) {
+    UserGroup userGroup = manager.get(UserGroup.class, userGroupUid);
+    userGroup.setCode(code);
+    manager.update(userGroup);
   }
 
   private void showErrorWhenOrgUnitInGroupRule(String orgUnitGroupUid) {

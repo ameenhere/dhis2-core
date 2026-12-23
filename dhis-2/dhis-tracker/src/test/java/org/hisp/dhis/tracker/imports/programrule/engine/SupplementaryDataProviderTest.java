@@ -29,6 +29,7 @@
  */
 package org.hisp.dhis.tracker.imports.programrule.engine;
 
+import static org.hisp.dhis.test.utils.Assertions.assertContainsOnly;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -40,6 +41,7 @@ import static org.mockito.Mockito.verify;
 import com.google.common.collect.Sets;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.util.List;
 import java.util.Set;
 import org.hisp.dhis.rules.api.RuleSupplementaryData;
 import org.hisp.dhis.tracker.test.TrackerTestBase;
@@ -122,6 +124,37 @@ class SupplementaryDataProviderTest extends TrackerTestBase {
         providerToTest.getSupplementaryData(false, Set.of(), currentUser);
     assertFalse(supplementaryData.getUserGroups().isEmpty());
     assertTrue(supplementaryData.getUserGroups().contains(userGroupA.getUid()));
+  }
+
+  @Test
+  void shouldListUserGroupsByBothUidAndCode() {
+    User user = makeUser("C");
+    user.setUsername("C");
+    UserGroup withCode = createUserGroup('W', Set.of(user));
+    withCode.setCode("FOW-1|LOC-1|W");
+    UserGroup withoutCode = createUserGroup('X', Set.of(user));
+    withoutCode.setCode(null);
+    user.getGroups().addAll(Set.of(withCode, withoutCode));
+
+    RuleSupplementaryData supplementaryData =
+        providerToTest.getSupplementaryData(false, Set.of(), UserDetails.fromUser(user));
+
+    assertContainsOnly(
+        List.of(withCode.getUid(), withoutCode.getUid(), "FOW-1|LOC-1|W"),
+        supplementaryData.getUserGroups());
+    verify(namedJdbcTemplate, never())
+        .query(anyString(), any(SqlParameterSource.class), any(RowCallbackHandler.class));
+  }
+
+  @Test
+  void shouldListNoUserGroupsWhenUserHasNone() {
+    User user = makeUser("B");
+    user.setUsername("B");
+
+    RuleSupplementaryData supplementaryData =
+        providerToTest.getSupplementaryData(false, Set.of(), UserDetails.fromUser(user));
+
+    assertTrue(supplementaryData.getUserGroups().isEmpty());
   }
 
   /**
