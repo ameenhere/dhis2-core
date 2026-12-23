@@ -1835,6 +1835,40 @@ class TrackedEntityServiceTest extends IntegrationTestBase {
   }
 
   @Test
+  void shouldReturnDeletedRelationshipToDeletedEventWhenIncludeDeleted()
+      throws ForbiddenException, NotFoundException, BadRequestException {
+    eventA.setDeleted(true);
+    manager.update(eventA);
+    relationshipC.setDeleted(true);
+    manager.update(relationshipC);
+    TrackedEntityParams params =
+        new TrackedEntityParams(true, TrackedEntityEnrollmentParams.TRUE, false, false);
+    TrackedEntityOperationParams operationParams =
+        TrackedEntityOperationParams.builder()
+            .organisationUnits(Set.of(orgUnitA.getUid()))
+            .orgUnitMode(SELECTED)
+            .trackedEntityUids(Set.of(trackedEntityA.getUid()))
+            .trackedEntityParams(params)
+            .includeDeleted(true)
+            .user(user)
+            .build();
+
+    List<TrackedEntity> trackedEntities = trackedEntityService.getTrackedEntities(operationParams);
+
+    TrackedEntity trackedEntity = trackedEntities.get(0);
+    Optional<RelationshipItem> relOpt =
+        trackedEntity.getRelationshipItems().stream()
+            .filter(i -> i.getRelationship().getUid().equals(relationshipC.getUid()))
+            .findFirst();
+    assertTrue(relOpt.isPresent());
+    Relationship actual = relOpt.get().getRelationship();
+    assertAll(
+        () -> assertEquals(trackedEntityA.getUid(), actual.getFrom().getTrackedEntity().getUid()),
+        () -> assertEquals(eventA.getUid(), actual.getTo().getEvent().getUid()),
+        () -> assertTrue(actual.getTo().getEvent().isDeleted()));
+  }
+
+  @Test
   void shouldReturnAllEntitiesWhenSuperuserAndNotInSearchScope()
       throws ForbiddenException, BadRequestException, NotFoundException {
     injectSecurityContextUser(superuser);
